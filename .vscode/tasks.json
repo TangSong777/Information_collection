@@ -1,0 +1,33 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Format All Files",
+			"type": "shell",
+			"command": "clang-format",
+			"args": [
+				"-i",
+				"-style=file",
+				"d:\\WorkSpace\\PlatformIO\\Information\\**\\*.cpp",
+				"d:\\WorkSpace\\PlatformIO\\Information\\**\\*.h"
+			],
+			"isBackground": false,
+			"problemMatcher": [],
+			"group": "build"
+		},
+		{
+			"label": "Format All Files",
+			"type": "shell",
+			"command": "clang-format",
+			"args": [
+				"-i",
+				"-style=file",
+				"d:\\WorkSpace\\PlatformIO\\Information\\src\\*.cpp",
+				"d:\\WorkSpace\\PlatformIO\\Information\\include\\*.h"
+			],
+			"isBackground": false,
+			"problemMatcher": [],
+			"group": "build"
+		}
+	]
+}
