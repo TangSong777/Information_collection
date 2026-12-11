@@ -14,7 +14,8 @@
 #include <BluetoothSerial.h>
 #include <HTTPClient.h>
 #include <TimeLib.h>
-#include <WiFi.h>
+#include <WiFiClientSecure.h>
+#include "DeviceNetwork.h"
 
 // ========================= 常量与宏 =========================
 // 板载 LED 引脚（沿用原定义，不改变行为）
@@ -34,7 +35,7 @@ BluetoothSerial SerialBT;    // 蓝牙串口
 hw_timer_t     *tim0 = NULL; // 定时器0：时钟走时
 hw_timer_t     *tim1 = NULL; // 定时器1：按键扫描
 
-WiFiClient wifiClient;             // WiFi 客户端
+WiFiClientSecure wifiClient;             // WiFi 客户端
 MqttClient mqttClient(wifiClient); // MQTT 客户端
 
 // 运行时状态
@@ -47,16 +48,13 @@ uint8_t Key1_flag = 0;
 uint8_t Key2_flag = 0;
 
 // WiFi 信息
-const char *wifi_ssid     = "";
-const char *wifi_password = "";
 
 // 时钟结构体（外部定义）
 extern CLOCK_TypeDef clocktime;
 
 // MQTT 参数
-const char broker[]   = "";
-int        port       = 1883;
-const char outTopic[] = "";
+
+constexpr auto& outTopic = DeviceNetwork::MqttTopic;
 
 // 发送周期
 const long    interval       = 10000;
@@ -160,26 +158,20 @@ void setup()
     oled_init();
     // Serial.begin(115200);
     wifi_init();
-    while (WiFi.status() != WL_CONNECTED);
-    get_weather_forecast();
+    const auto wifiStarted = millis();
+    while (WiFi.status() != WL_CONNECTED && millis() - wifiStarted < 7000)
+        delay(50);
+    if (WiFi.status() == WL_CONNECTED)
+        get_weather_forecast();
     SerialBT.begin(BT_NAME); // 使用集中配置的蓝牙名（值不变）
     AllSensor_init();
 
-    // 保留未启用的时间与 MQTT 初始化示例（不改变行为）
+    // 保留未启用的时间初始化示例（不改变行为）
     // String response = getTimeFromHttp();
     // if (!response.isEmpty())
     // {
     //   parseTimeFromJson(response);
     //   timer_init();
-    //   mqttClient.setId("");
-    //   mqttClient.setUsernamePassword("", "");
-    //   if (!mqttClient.connect(broker, port))
-    //   {
-    //     Serial.print("MQTT connection failed! Error code = ");
-    //     Serial.println(mqttClient.connectError());
-    //     while (1) ;
-    //   }
-    //   mqttClient.onMessage(onMqttMessage);
     // }
 }
 
@@ -219,7 +211,7 @@ void loop()
 // ========================= 基础服务函数 =========================
 void wifi_init() // 用于 WiFi 的连接
 {
-    WiFi.begin(wifi_ssid, wifi_password);
+    DeviceNetwork::startWifi();
 }
 
 void service_tim0() // 用于时钟走时 1s
@@ -340,6 +332,7 @@ void timeOptSet()
 // ========================= MQTT 发送 =========================
 void mqttOnline()
 {
+    if (!mqttClient.connected() || !outTopic[0]) return;
     unsigned long currentMillis = millis();
 
     if (currentMillis - previousMillis >= interval)
@@ -362,8 +355,6 @@ void mqttOnline()
         serializeJson(json_msg, payload);
 
         Serial.print("Sending message to topic: ");
-        Serial.println(outTopic);
-        Serial.println(payload);
 
         bool retained = false;
         int  qos      = 1;
